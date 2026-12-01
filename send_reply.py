@@ -1,3 +1,4 @@
+"""弹幕回复队列和发送接口；按原间隔发送，单条失败后继续处理下一条。"""
 import asyncio
 import random
 import time
@@ -6,16 +7,18 @@ from logger import add_log
 import requests
 import subprocess, sys
 
-from memory_store import *
-from constants import *
+from constants import ROOM_ID, BILI_JCT, BUVID3, SESSDATA, asyncio, random, reply_queue
 from data import SESSDATA, BILI_JCT, BUVID3
 
 async def reply_worker():
+    """串行消费弹幕队列，单条失败不终止后续回复。"""
     add_log("Reply queue start")
     while True:
-        uid, content = await reply_queue.get()
+        uid, content, *delay = await reply_queue.get()
         
         try:
+            if delay:
+                await asyncio.sleep(delay[0])
             await send_reply(ROOM_ID, content, reply_uid=uid)
             random_time = round(random.uniform(2.5, 3.5), 1)
             await asyncio.sleep(random_time) 
@@ -25,6 +28,7 @@ async def reply_worker():
             reply_queue.task_done()
 
 async def send_reply(room_id, content, reply_uid=None):
+    """调用B站弹幕接口发送文字及可选回复对象。"""
     url = "https://api.live.bilibili.com/msg/send"
 
     payload = {
@@ -59,6 +63,7 @@ async def send_reply(room_id, content, reply_uid=None):
         add_log(f"[ERROR] Network layer error: {e}")
 
 async def name_to_uid(name, sessdata, bili_jct, buvid3):
+    """通过用户名查询UID，供提及用户的统计命令使用。"""
     url = "https://api.bilibili.com/x/polymer/web-dynamic/v1/name-to-uid"
     params = {"names": name}
     

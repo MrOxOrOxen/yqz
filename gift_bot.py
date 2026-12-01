@@ -1,17 +1,17 @@
-from memory_store import *
-from constants import *
+"""礼物感谢和礼物查询；统计仍使用原有 JSON 字段，变量名简化不改变数据格式。"""
+from constants import ADMIN_ID, MEMORY, XIAOZAO_ID, YQZ_ID, asyncio, credential, last_query_time, random, reply_queue
 from logger import add_log
 import random
 from json_handle import save_json
 import json
 import time
 from bilibili_api import user
-from ids import *
 import asyncio
 import re
 
 # 礼物姬基本功能
 def get_gift_reply(uid, uname):
+    """根据礼物内容生成感谢文字。"""
     uid = str(uid)
 
     if uid not in MEMORY["gift"]:
@@ -35,6 +35,7 @@ def get_gift_reply(uid, uname):
     return reply
 
 async def handle_thank_reply(uid, uname, reply):
+    """按感谢回复规则将文字加入弹幕队列。"""
     if len(reply) <= 40:
         await reply_queue.put((uid, reply))
     else:
@@ -45,29 +46,31 @@ async def handle_thank_reply(uid, uname, reply):
     add_log(f"[礼物姬] 感谢 {uname}")
 
 async def handle_total_gift_reply(uid, profit):
-    next_t = MEMORY["meta"]["next_threshold"]
+    """达到累计阈值时发送对应档位回复。"""
+    threshold = MEMORY["meta"]["next_threshold"]
     gear = MEMORY["meta"]["current_gear"]
     triggered = False
 
-    while profit >= next_t:
+    while profit >= threshold:
         gear += 1
         # random_step = random.randint(30000, 40000)
         random_step = random.randint(4000, 5000)
-        next_t += random_step
+        threshold += random_step
         triggered = True
-        add_log(f"[礼物姬] 下一电池阈值: {next_t}")
+        add_log(f"[礼物姬] 下一电池阈值: {threshold}")
 
     if triggered:
         MEMORY["meta"]["current_gear"] = gear
-        MEMORY["meta"]["next_threshold"] = next_t
-        save_json("files/meta.json", MEMORY["meta"])
+        MEMORY["meta"]["next_threshold"] = threshold
+        save_json("/root/bili/files/meta.json", MEMORY["meta"])
 
         reply = f"[礼物姬]你看又⭕️ x{int(gear)}" if int(gear) != 1 else "[礼物姬]你看又⭕️"
         await reply_queue.put((uid, reply))
         
-        add_log(f"[礼物姬] 下一电池阈值: {next_t}")
+        add_log(f"[礼物姬] 下一电池阈值: {threshold}")
 
 def thank_gift(uid, uname, gift_name, gift_value, cnt=1):
+    """根据礼物价格和数量决定感谢方式。"""
     pattern = r"(舰长|提督|总督)\*(\d+)天$"
     match = re.search(pattern, gift_name)
     if gift_name == "SuperChat":
@@ -108,9 +111,10 @@ def thank_gift(uid, uname, gift_name, gift_value, cnt=1):
 
 # 呼叫礼物姬
 async def call_gift(uid, uname):
+    """查询用户累计礼物统计。"""
     now = time.time()
-    uid_str = str(uid)
-    if uid_str in last_query_time and now - last_query_time[uid_str] < 10:
+    user_key = str(uid)
+    if user_key in last_query_time and now - last_query_time[user_key] < 10:
         return
 
     if uid == ADMIN_ID:
@@ -119,7 +123,7 @@ async def call_gift(uid, uname):
 
     reply = get_gift_reply(uid, uname)
 
-    last_query_time[uid_str] = now
+    last_query_time[user_key] = now
     # last_global_reply = now
 
     if len(reply) <= 40:
@@ -134,29 +138,30 @@ async def call_gift(uid, uname):
 
 # 指定uid礼物姬
 async def call_at_gift(uid, uname, msg):
+    """查询被提及用户的礼物统计。"""
     global last_query_time
     now = time.time()
-    uid_str = str(uid)
-    if uid_str in last_query_time and now - last_query_time[uid_str] < 10:
+    user_key = str(uid)
+    if user_key in last_query_time and now - last_query_time[user_key] < 10:
         return
 
     if uid not in [ADMIN_ID, YQZ_ID, XIAOZAO_ID]:
         return
 
-    to_check_uid_str = msg[6:].strip()
-    user_data = MEMORY["gift"].get(to_check_uid_str)
+    target_key = msg[6:].strip()
+    user_data = MEMORY["gift"].get(target_key)
     if user_data:
-        to_check_uid = user_data.get("uid", 0)
-        to_check_uname = user_data.get("uname", "您指定的")
+        target_uid = user_data.get("uid", 0)
+        target_name = user_data.get("uname", "您指定的")
     else:
-        to_check_uid = int(to_check_uid_str.strip())
-        u = user.User(to_check_uid, credential=credential)
+        target_uid = int(target_key.strip())
+        u = user.User(target_uid, credential=credential)
         to_check_info = await u.get_user_info()
-        to_check_uname = to_check_info.get("name", "您指定的")
+        target_name = to_check_info.get("name", "您指定的")
 
-    reply = get_gift_reply(to_check_uid, to_check_uname)
+    reply = get_gift_reply(target_uid, target_name)
 
-    last_query_time[uid_str] = now
+    last_query_time[user_key] = now
 
     if len(reply) <= 40:
         await reply_queue.put((uid, reply))
@@ -166,4 +171,4 @@ async def call_at_gift(uid, uname, msg):
         await reply_queue.put((uid, part1))
         await reply_queue.put((uid, part2))
 
-    add_log(f"[礼物姬] 回复 {uname}（指定查询用户：{to_check_uname}）")
+    add_log(f"[礼物姬] 回复 {uname}（指定查询用户：{target_name}）")

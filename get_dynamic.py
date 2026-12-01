@@ -1,3 +1,4 @@
+"""手动查看指定动态的原始返回，保留原辅助工具用途。"""
 
 import asyncio
 import json
@@ -9,6 +10,7 @@ select_client("aiohttp")
 DYNAMIC_ID = 1257529594975617043
 
 async def main():
+    """此辅助脚本的手动入口；仅在直接运行文件时执行。"""
     dy = dynamic.Dynamic(dynamic_id=DYNAMIC_ID)
     result = await dy.get_info()
 

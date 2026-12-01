@@ -1,3 +1,4 @@
+"""动态评论定位：根据用户、内容和时间查找评论，区分没有找到与扫描未完成。"""
 import asyncio
 import json
 import math
@@ -5,8 +6,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Callable, Optional
 
 from bilibili_api import comment, dynamic
-from memory_store import *
-from constants import *
+from constants import asyncio
 
 PAGE_SIZE = 20
 DEFAULT_TIME_WINDOW = 20
@@ -25,6 +25,7 @@ class SearchIncomplete(Exception):
     """数据不完整或 API 异常，不能认定评论未找到。"""
 
 def to_int(value, default=None):
+    """将API返回的数字或数字字符串统一为整数，保留原默认值规则。"""
     if value is None or value == "":
         return default
     if isinstance(value, bool):
@@ -37,6 +38,7 @@ def to_int(value, default=None):
 
 
 def _matches(reply, uid, text, low, high):
+    """按查找条件判断当前评论是否匹配。"""
     try:
         if not isinstance(reply, dict):
             return False
@@ -58,6 +60,7 @@ def _matches(reply, uid, text, low, high):
 
 
 def _result(status, reason, stats, reply=None, oid=None, resource_type=None, errors=None):
+    """整理匹配评论的返回字段。"""
     result = {"status": status, "reason": reason, "stats": dict(stats)}
     if oid is not None:
         result["oid"] = to_int(oid)
@@ -87,6 +90,7 @@ def _result(status, reason, stats, reply=None, oid=None, resource_type=None, err
 
 
 async def get_comment_resource(orig, credential=None):
+    """确定动态对应的评论区资源类型与编号。"""
     if not isinstance(orig, dict) or not orig:
         return None
 
@@ -186,6 +190,7 @@ async def find_comment(
     request_delay=DEFAULT_REQUEST_DELAY,
     on_progress: Optional[Callable[[str], None]] = None,
 ):
+    """按用户、文字及时间查找评论，支持子回复扫描。"""
     stats = {
         "api_requests": 0,
         "root_pages": 0,
@@ -445,6 +450,7 @@ async def find_comment(
 
 
 async def find_comment_from_dynamic(item, credential=None, **kwargs):
+    """从动态确定评论资源后调用评论查找逻辑。"""
     stats = {"api_requests": 0, "root_pages": 0, "sub_pages": 0}
     if not isinstance(item, dict) or item.get("type") != "DYNAMIC_TYPE_FORWARD":
         return _result("incomplete", "输入不是转发动态", stats)

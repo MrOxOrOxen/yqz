@@ -1,7 +1,9 @@
+"""生日日期判断：支持公历、农历和闰月，保留 only_leap 的原含义。"""
 from lunar_python import Lunar, LunarYear
 from datetime import datetime
 
 def is_birthday_today(birthday_str, is_moon, only_leap):
+    """判断今天是否匹配生日，按配置处理农历闰月。"""
     now = datetime.now()
 
     if not is_moon:
