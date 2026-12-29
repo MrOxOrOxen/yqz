@@ -40,7 +40,7 @@ def business_boundary(day):
 def write_live_start(timestamp):
     """同一业务日续写开播时间，换业务日才覆盖；重启不调用。"""
     day = MEMORY["business_date"]
-    path = ROOT / "files/livetime_temp.txt"
+    path = ROOT / "files/state/livetime_temp.txt"
     text = datetime.fromtimestamp(timestamp, ZoneInfo(config.TIMEZONE)).strftime("%Y%m%d-%H%M") + "\n"
     mode = "a" if MEMORY["livetime_temp_date"] == day else "w"
     with path.open(mode, encoding="utf-8") as stream:
@@ -69,7 +69,7 @@ def load_json_files():
     start = MEMORY["meta"]["live_time"]
     MEMORY["business_date"] = saved.get("business_date") or business_date(start if has_data and start else None)
     MEMORY["livetime_temp_date"] = saved.get("livetime_temp_date", "")
-    time_file = ROOT / "files/livetime_temp.txt"
+    time_file = ROOT / "files/state/livetime_temp.txt"
     if not MEMORY["livetime_temp_date"] and time_file.exists():
         lines = time_file.read_text(encoding="utf-8").splitlines()
         if lines:
